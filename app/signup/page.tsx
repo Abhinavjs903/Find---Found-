@@ -1,9 +1,5 @@
-import { AuthForm } from "@/components/auth-form";
+import { redirect } from "next/navigation";
 
 export default function SignupPage() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-5 py-12">
-      <AuthForm mode="signup" />
-    </main>
-  );
+  redirect("/login");
 }
