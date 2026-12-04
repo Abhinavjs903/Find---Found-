@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      return NextResponse.redirect(new URL(next.startsWith("/") ? next : "/health-checker", requestUrl.origin));
+      const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/health-checker";
+      return NextResponse.redirect(new URL(safeNext, requestUrl.origin));
     }
   }
 
