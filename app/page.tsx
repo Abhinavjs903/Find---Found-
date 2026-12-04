@@ -19,9 +19,10 @@ export default function HomePage() {
             <span className="h-2 w-2 rounded-full bg-[#19a875]" />
             Professional intelligence workspace
           </div>
-          <a href="#modules" className="text-sm font-semibold text-[#344054] hover:text-[#315efb]">
-            Explore modules
-          </a>
+          <div className="flex items-center gap-3">
+            <a href="/login" className="text-sm font-semibold text-[#344054] hover:text-[#315efb]">Log in</a>
+            <a href="/signup" className="rounded-lg bg-[#315efb] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#244bd5]">Sign up</a>
+          </div>
         </header>
 
         <section className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:px-12 lg:pb-24">
