@@ -1,96 +1,86 @@
-const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export type ProfileAudit = {
   overall_score: number;
   score_rationale: string;
-  dimensions: Array<{
-    name: string;
-    score: number;
-    evidence: string[];
-    improvements: string[];
-  }>;
+  dimensions: Array<{ name: string; score: number; evidence: string[]; improvements: string[] }>;
   strengths: string[];
-  priority_actions: Array<{
-    priority: "high" | "medium" | "low";
-    action: string;
-    reason: string;
-  }>;
+  priority_actions: Array<{ priority: "high" | "medium" | "low"; action: string; reason: string }>;
   missing_information: string[];
   recruiter_summary: string;
 };
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function validateAudit(value: unknown): ProfileAudit {
+  if (!value || typeof value !== "object") throw new Error("Gemini returned an invalid audit object.");
+  const audit = value as Record<string, unknown>;
+  const validScore = (score: unknown) => Number.isInteger(score) && Number(score) >= 0 && Number(score) <= 100;
+  const validDimensions = Array.isArray(audit.dimensions) && audit.dimensions.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const dimension = item as Record<string, unknown>;
+    return typeof dimension.name === "string" && validScore(dimension.score) && isStringArray(dimension.evidence) && isStringArray(dimension.improvements);
+  });
+  const validActions = Array.isArray(audit.priority_actions) && audit.priority_actions.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const action = item as Record<string, unknown>;
+    return ["high", "medium", "low"].includes(String(action.priority)) && typeof action.action === "string" && typeof action.reason === "string";
+  });
+  if (!validScore(audit.overall_score) || typeof audit.score_rationale !== "string" || !validDimensions || !isStringArray(audit.strengths) || !validActions || !isStringArray(audit.missing_information) || typeof audit.recruiter_summary !== "string") {
+    throw new Error("Gemini returned an audit in an unexpected format. Please retry.");
+  }
+  return audit as unknown as ProfileAudit;
+}
+
 export async function analyzeLinkedInProfile(profileText: string): Promise<ProfileAudit> {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("Gemini API key is not configured on the server.");
+  if (!apiKey) throw new Error("Gemini API key is not configured on the server. Add GEMINI_API_KEY to .env.local and restart the dev server.");
 
-  const prompt = `
-You are a careful LinkedIn profile reviewer. Review only the profile text supplied below.
-Do not invent employers, dates, metrics, skills, credentials, outcomes, or achievements.
-If evidence is absent, say it is missing. Separate observed evidence from interpretation.
-Give practical, specific improvements. Scores must be integers from 0 to 100 and should
-reflect only evidence in the supplied text.
+  const prompt = [
+    "You are a careful LinkedIn profile reviewer. Review only the profile text supplied below.",
+    "Do not invent employers, dates, metrics, skills, credentials, outcomes, or achievements.",
+    "If evidence is absent, say it is missing. Separate observed evidence from interpretation.",
+    "Give practical, specific improvements. Scores must be integers from 0 to 100 and reflect only supplied evidence.",
+    "Return only a JSON object with these keys: overall_score (integer), score_rationale (string), dimensions (array of objects with name, score, evidence, improvements), strengths (string array), priority_actions (array of objects with priority high/medium/low, action, reason), missing_information (string array), recruiter_summary (string).",
+    "Include six dimensions: Headline and positioning; About section; Experience and projects; Skills and credibility; Portfolio and featured work; Recruiter readiness.",
+    "Do not infer personality, protected traits, or private life.",
+    "",
+    "PROFILE TEXT:",
+    profileText.slice(0, 40000)
+  ].join("\n");
 
-Return ONLY valid JSON matching this shape:
-{
-  "overall_score": 0,
-  "score_rationale": "short explanation",
-  "dimensions": [
-    {"name":"Headline and positioning","score":0,"evidence":["..."],"improvements":["..."]},
-    {"name":"About section","score":0,"evidence":["..."],"improvements":["..."]},
-    {"name":"Experience and projects","score":0,"evidence":["..."],"improvements":["..."]},
-    {"name":"Skills and credibility","score":0,"evidence":["..."],"improvements":["..."]},
-    {"name":"Portfolio and featured work","score":0,"evidence":["..."],"improvements":["..."]},
-    {"name":"Recruiter readiness","score":0,"evidence":["..."],"improvements":["..."]}
-  ],
-  "strengths":["..."],
-  "priority_actions":[{"priority":"high","action":"...","reason":"..."}],
-  "missing_information":["..."],
-  "recruiter_summary":"..."
-}
-Keep each array concise. Do not infer a person's personality, protected traits, or private life.
-
-PROFILE TEXT:
-${profileText.slice(0, 40000)}
-`;
-
-  const response = await fetch(GEMINI_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({ model: MODEL, input: prompt }),
-    signal: AbortSignal.timeout(90_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(API_BASE + "/" + MODEL + ":generateContent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+      }),
+      signal: AbortSignal.timeout(90000)
+    });
+  } catch {
+    throw new Error("Could not reach Gemini. Check your internet connection and try again.");
+  }
 
   if (!response.ok) {
     const detail = await response.text();
-    if (response.status === 429) throw new Error("Gemini free-tier limit reached. Please wait and try again.");
-    throw new Error(`Gemini request failed (${response.status}): ${detail.slice(0, 300)}`);
+    if (response.status === 429) throw new Error("Gemini rate limit reached. Wait before trying again; free-tier quotas are limited.");
+    if (response.status === 400 || response.status === 404) throw new Error("Gemini rejected the model or request (" + response.status + "). Check GEMINI_MODEL; current value: " + MODEL + ".");
+    if (response.status === 403) throw new Error("Gemini denied access to this API key or project. Check Google AI Studio project access and API restrictions.");
+    throw new Error("Gemini request failed (" + response.status + "): " + detail.slice(0, 250));
   }
 
-  const payload = await response.json() as { output_text?: string };
-  const output = payload.output_text?.trim();
-  if (!output) throw new Error("Gemini returned an empty response.");
+  const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> };
+  const candidate = payload.candidates?.[0];
+  const output = candidate?.content?.parts?.map((part) => part.text || "").join("").trim();
+  if (!output) throw new Error(candidate?.finishReason ? "Gemini returned no text (finish reason: " + candidate.finishReason + "). Please retry." : "Gemini returned an empty response. Please retry.");
 
-  const jsonText = output.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
-  let parsed: ProfileAudit;
-  try {
-    parsed = JSON.parse(jsonText) as ProfileAudit;
-  } catch {
-    throw new Error("Gemini returned an unreadable audit. Please retry.");
-  }
-
-  if (
-    !Number.isInteger(parsed.overall_score) ||
-    parsed.overall_score < 0 ||
-    parsed.overall_score > 100 ||
-    !Array.isArray(parsed.dimensions) ||
-    !Array.isArray(parsed.priority_actions)
-  ) {
-    throw new Error("Gemini returned an audit in an unexpected format. Please retry.");
-  }
-
-  return parsed;
+  let parsed: unknown;
+  try { parsed = JSON.parse(output); } catch { throw new Error("Gemini returned invalid JSON. Please retry."); }
+  return validateAudit(parsed);
 }
