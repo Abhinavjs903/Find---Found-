@@ -54,13 +54,14 @@ export async function POST(request: Request) {
       disableFontFace: true,
     }).promise;
 
-    if (pdf.numPages > MAX_PAGES) {
+    const pageCount = pdf.numPages;
+    if (pageCount > MAX_PAGES) {
       await pdf.destroy();
       return NextResponse.json({ error: `PDFs are limited to ${MAX_PAGES} pages for this free-tier audit.` }, { status: 400 });
     }
 
     const textParts: string[] = [];
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       const pageText = content.items
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       audit,
       meta: {
-        pages: pdf.numPages,
+        pages: pageCount,
         extractedCharacters: Math.min(profileText.length, MAX_TEXT_LENGTH),
         truncated: profileText.length > MAX_TEXT_LENGTH,
         source: "linkedin_pdf",
