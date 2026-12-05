@@ -2,14 +2,26 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck } from "lucide-react";
+import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck, LoaderCircle } from "lucide-react";
 
 type InputMode = "url" | "pdf";
+type Audit = {
+  overall_score: number;
+  score_rationale: string;
+  dimensions: Array<{ name: string; score: number; evidence: string[]; improvements: string[] }>;
+  strengths: string[];
+  priority_actions: Array<{ priority: string; action: string; reason: string }>;
+  missing_information: string[];
+  recruiter_summary: string;
+};
 
 export default function HealthCheckerPage() {
   const [mode, setMode] = useState<InputMode>("url");
   const [profileUrl, setProfileUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [audit, setAudit] = useState<Audit | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -17,6 +29,7 @@ export default function HealthCheckerPage() {
   function chooseFile(selected?: File) {
     setError("");
     setNotice("");
+    setAudit(null);
     if (!selected) return;
     if (selected.type !== "application/pdf" && !selected.name.toLowerCase().endsWith(".pdf")) {
       setFile(null);
@@ -31,27 +44,39 @@ export default function HealthCheckerPage() {
     setFile(selected);
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     setError("");
     setNotice("");
+    setAudit(null);
+
     if (mode === "url") {
-      try {
-        const parsed = new URL(profileUrl.trim());
-        if (!["linkedin.com", "www.linkedin.com"].includes(parsed.hostname)) {
-          setError("Enter a valid LinkedIn profile URL.");
-          return;
-        }
-        setNotice("LinkedIn URL validated. Public profile retrieval and the audit pipeline are the next implementation step.");
-      } catch {
-        setError("Enter a complete LinkedIn profile URL, including https://.");
-      }
+      setError("URL-based analysis is not connected yet. Switch to Profile PDF for the working audit flow.");
       return;
     }
     if (!file) {
       setError("Choose your LinkedIn profile PDF first.");
       return;
     }
-    setNotice("PDF selected and validated locally. Secure upload, text extraction and the audit pipeline are not connected yet.");
+    if (!consent) {
+      setError("Please provide consent for AI processing before continuing.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("aiConsent", "true");
+      const response = await fetch("/api/health-checker/analyze", { method: "POST", body });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The audit could not be completed.");
+      setAudit(result.audit as Audit);
+      setNotice("Audit completed. Review the evidence and recommended actions below.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong while running the audit.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -76,10 +101,10 @@ export default function HealthCheckerPage() {
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-[#f4f6fa] p-1">
-            <button type="button" onClick={() => { setMode("url"); setError(""); setNotice(""); }} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition ${mode === "url" ? "bg-white text-[#315efb] shadow-sm" : "text-[#667085] hover:text-[#101b33]"}`}>
+            <button type="button" onClick={() => { setMode("url"); setError(""); setNotice(""); setAudit(null); }} className={mode === "url" ? "flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-sm font-semibold text-[#315efb] shadow-sm" : "flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-[#667085]"}>
               <Link2 size={16} /> LinkedIn URL
             </button>
-            <button type="button" onClick={() => { setMode("pdf"); setError(""); setNotice(""); }} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition ${mode === "pdf" ? "bg-white text-[#16845c] shadow-sm" : "text-[#667085] hover:text-[#101b33]"}`}>
+            <button type="button" onClick={() => { setMode("pdf"); setError(""); setNotice(""); setAudit(null); }} className={mode === "pdf" ? "flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-sm font-semibold text-[#16845c] shadow-sm" : "flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-[#667085]"}>
               <FileUp size={16} /> Profile PDF
             </button>
           </div>
@@ -87,8 +112,8 @@ export default function HealthCheckerPage() {
           {mode === "url" ? (
             <div className="mt-6">
               <label htmlFor="linkedin-url" className="text-sm font-medium text-[#344054]">LinkedIn profile URL</label>
-              <input id="linkedin-url" type="url" value={profileUrl} onChange={(event) => { setProfileUrl(event.target.value); setError(""); setNotice(""); }} placeholder="https://www.linkedin.com/in/your-profile/" className="mt-2 w-full rounded-xl border border-[#d0d5dd] bg-white px-4 py-3.5 text-sm text-[#101b33] outline-none transition placeholder:text-[#98a2b3] focus:border-[#315efb] focus:ring-4 focus:ring-[#315efb]/10" />
-              <p className="mt-2 text-xs leading-5 text-[#98a2b3]">Only public, permitted retrieval will be attempted. We will not ask for your LinkedIn password or session cookies.</p>
+              <input id="linkedin-url" type="url" value={profileUrl} onChange={(event) => { setProfileUrl(event.target.value); setError(""); }} placeholder="https://www.linkedin.com/in/your-profile/" className="mt-2 w-full rounded-xl border border-[#d0d5dd] bg-white px-4 py-3.5 text-sm text-[#101b33] outline-none focus:border-[#315efb]" />
+              <p className="mt-2 text-xs leading-5 text-[#98a2b3]">URL-based analysis is not available yet. Use a LinkedIn PDF export for now.</p>
             </div>
           ) : (
             <div className="mt-6">
@@ -102,16 +127,20 @@ export default function HealthCheckerPage() {
                       <p className="text-xs text-[#667085]">{(file.size / (1024 * 1024)).toFixed(2)} MB · PDF validated locally</p>
                     </div>
                   </div>
-                  <button type="button" aria-label="Remove PDF" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; setNotice(""); }} className="rounded-lg p-2 text-[#667085] hover:bg-white"><X size={17} /></button>
+                  <button type="button" aria-label="Remove PDF" onClick={() => { setFile(null); setConsent(false); if (fileRef.current) fileRef.current.value = ""; setNotice(""); setAudit(null); }} className="rounded-lg p-2 text-[#667085] hover:bg-white"><X size={17} /></button>
                 </div>
               ) : (
-                <button type="button" onClick={() => fileRef.current?.click()} className="flex w-full flex-col items-center rounded-xl border border-dashed border-[#b8c2d3] bg-[#fafbfc] px-5 py-9 text-center transition hover:border-[#315efb] hover:bg-[#f7f9ff]">
+                <button type="button" onClick={() => fileRef.current?.click()} className="flex w-full flex-col items-center rounded-xl border border-dashed border-[#b8c2d3] bg-[#fafbfc] px-5 py-9 text-center hover:border-[#315efb]">
                   <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#eaf8f1] text-[#16845c]"><UploadCloud size={23} /></span>
                   <span className="mt-3 text-sm font-semibold text-[#101b33]">Choose a LinkedIn PDF export</span>
                   <span className="mt-1 text-xs text-[#98a2b3]">PDF only · Maximum 10 MB</span>
                 </button>
               )}
-              <p className="mt-2 text-xs leading-5 text-[#98a2b3]">Export your profile from LinkedIn and select the PDF here. This stage only validates the file in your browser.</p>
+              <p className="mt-2 text-xs leading-5 text-[#98a2b3]">Export your profile from LinkedIn and select the PDF here. Text-based PDFs up to 20 pages are supported; scanned PDFs are not supported yet.</p>
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[#e6e8ee] bg-[#fafbfc] p-4 text-xs leading-5 text-[#475467]">
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[#315efb]" />
+                <span>I consent to sending the extracted text of this LinkedIn PDF to Google Gemini for AI analysis. I understand that Gemini free-tier data handling is governed by Google’s terms and may be used to improve its products. I will not upload sensitive personal information.</span>
+              </label>
             </div>
           )}
 
@@ -119,12 +148,62 @@ export default function HealthCheckerPage() {
           {notice && <p role="status" className="mt-4 rounded-lg bg-[#eff8ff] px-3 py-3 text-sm leading-6 text-[#175cd3]">{notice}</p>}
 
           <div className="mt-6 flex flex-col gap-3 border-t border-[#eef0f4] pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-xs text-[#667085]"><ShieldCheck size={15} className="text-[#16845c]" /> Your profile data is not sent anywhere yet.</div>
-            <button type="button" onClick={handleSubmit} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#315efb] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#244bd5]">
-              Validate input <ScanSearch size={16} />
+            <div className="flex items-center gap-2 text-xs text-[#667085]"><ShieldCheck size={15} className="text-[#16845c]" /> PDF text is sent only after your consent.</div>
+            <button type="button" onClick={handleSubmit} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#315efb] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#244bd5] disabled:cursor-not-allowed disabled:opacity-60">
+              {loading ? "Running audit..." : "Run profile audit"} {loading ? <LoaderCircle size={16} className="animate-spin" /> : <ScanSearch size={16} />}
             </button>
           </div>
         </section>
+
+        {audit && (
+          <section className="mt-6 space-y-5">
+            <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#667085]">Overall profile score</p>
+              <div className="mt-2 flex items-end gap-2"><span className="text-5xl font-semibold tracking-tight text-[#101b33]">{audit.overall_score}</span><span className="pb-1 text-sm text-[#667085]">/ 100</span></div>
+              <p className="mt-3 text-sm leading-6 text-[#475467]">{audit.score_rationale}</p>
+              <p className="mt-4 text-sm leading-6 text-[#475467]"><strong>Recruiter perspective:</strong> {audit.recruiter_summary}</p>
+            </div>
+
+            <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
+              <h2 className="text-lg font-semibold text-[#101b33]">Section-by-section review</h2>
+              <div className="mt-4 space-y-4">
+                {audit.dimensions.map((item, index) => (
+                  <div key={item.name + index} className="border-t border-[#eef0f4] pt-4">
+                    <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[#101b33]">{item.name}</h3><span className="text-sm font-semibold text-[#315efb]">{item.score}/100</span></div>
+                    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[#667085]">Evidence found</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-[#475467]">{item.evidence.map((entry, i) => <li key={i}>{entry}</li>)}</ul>
+                    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[#667085]">Improvements</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-[#475467]">{item.improvements.map((entry, i) => <li key={i}>{entry}</li>)}</ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
+                <h2 className="font-semibold text-[#101b33]">Strengths</h2>
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[#475467]">{audit.strengths.map((entry, i) => <li key={i}>{entry}</li>)}</ul>
+              </div>
+              <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
+                <h2 className="font-semibold text-[#101b33]">Missing information</h2>
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[#475467]">{audit.missing_information.map((entry, i) => <li key={i}>{entry}</li>)}</ul>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
+              <h2 className="font-semibold text-[#101b33]">Priority action plan</h2>
+              <div className="mt-4 space-y-3">
+                {audit.priority_actions.map((item, i) => (
+                  <div key={i} className="rounded-xl bg-[#f7f8fa] p-4">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#315efb]">{item.priority} priority</span>
+                    <p className="mt-1 text-sm font-semibold text-[#101b33]">{item.action}</p>
+                    <p className="mt-1 text-sm text-[#667085]">{item.reason}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="mt-5 rounded-2xl border border-[#e6e8ee] bg-white p-6">
           <div className="flex items-center gap-3">
