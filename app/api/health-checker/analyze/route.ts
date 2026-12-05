@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     const pdf = await getDocument({
       data: bytes,
       useSystemFonts: true,
-      isEvalSupported: false,
+
       disableFontFace: true,
     }).promise;
 
