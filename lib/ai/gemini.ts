@@ -1,4 +1,4 @@
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export type ProfileAudit = {
@@ -53,66 +53,86 @@ export async function analyzeLinkedInProfile(profileText: string): Promise<Profi
     profileText.slice(0, 40000)
   ].join("\n");
 
-  let response: Response;
-  try {
-    response = await fetch(API_BASE + "/" + MODEL + ":generateContent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              overall_score: { type: "INTEGER" },
-              score_rationale: { type: "STRING" },
-              dimensions: {
-                type: "ARRAY",
-                items: {
-                  type: "OBJECT",
-                  properties: {
-                    name: { type: "STRING" },
-                    score: { type: "INTEGER" },
-                    evidence: { type: "ARRAY", items: { type: "STRING" } },
-                    improvements: { type: "ARRAY", items: { type: "STRING" } }
-                  },
-                  required: ["name", "score", "evidence", "improvements"]
-                }
+  let response: Response | undefined;
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      response = await fetch(API_BASE + "/" + MODEL + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                overall_score: { type: "INTEGER" },
+                score_rationale: { type: "STRING" },
+                dimensions: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      name: { type: "STRING" },
+                      score: { type: "INTEGER" },
+                      evidence: { type: "ARRAY", items: { type: "STRING" } },
+                      improvements: { type: "ARRAY", items: { type: "STRING" } }
+                    },
+                    required: ["name", "score", "evidence", "improvements"]
+                  }
+                },
+                strengths: { type: "ARRAY", items: { type: "STRING" } },
+                priority_actions: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      priority: { type: "STRING", enum: ["high", "medium", "low"] },
+                      action: { type: "STRING" },
+                      reason: { type: "STRING" }
+                    },
+                    required: ["priority", "action", "reason"]
+                  }
+                },
+                missing_information: { type: "ARRAY", items: { type: "STRING" } },
+                recruiter_summary: { type: "STRING" }
               },
-              strengths: { type: "ARRAY", items: { type: "STRING" } },
-              priority_actions: {
-                type: "ARRAY",
-                items: {
-                  type: "OBJECT",
-                  properties: {
-                    priority: { type: "STRING", enum: ["high", "medium", "low"] },
-                    action: { type: "STRING" },
-                    reason: { type: "STRING" }
-                  },
-                  required: ["priority", "action", "reason"]
-                }
-              },
-              missing_information: { type: "ARRAY", items: { type: "STRING" } },
-              recruiter_summary: { type: "STRING" }
-            },
-            required: ["overall_score", "score_rationale", "dimensions", "strengths", "priority_actions", "missing_information", "recruiter_summary"]
+              required: ["overall_score", "score_rationale", "dimensions", "strengths", "priority_actions", "missing_information", "recruiter_summary"]
+            }
           }
-        }
-      }),
-      signal: AbortSignal.timeout(90000)
-    });
-  } catch {
-    throw new Error("Could not reach Gemini. Check your internet connection and try again.");
+        }),
+        signal: AbortSignal.timeout(30000)
+      });
+    } catch {
+      if (attempt === maxAttempts) {
+        throw new Error("Could not reach Gemini after 3 attempts. Check your connection and try again.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      continue;
+    }
+
+    if (response.ok) break;
+
+    if ([500, 502, 503, 504, 408].includes(response.status) && attempt < maxAttempts) {
+      await response.text();
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+      continue;
+    }
+    break;
   }
 
-  if (!response.ok) {
-    const detail = await response.text();
-    if (response.status === 429) throw new Error("Gemini rate limit reached. Wait before trying again; free-tier quotas are limited.");
-    if (response.status === 400 || response.status === 404) throw new Error("Gemini rejected the model or request (" + response.status + "). Check GEMINI_MODEL; current value: " + MODEL + ".");
-    if (response.status === 403) throw new Error("Gemini denied access to this API key or project. Check Google AI Studio project access and API restrictions.");
-    throw new Error("Gemini request failed (" + response.status + "): " + detail.slice(0, 250));
+  if (!response?.ok) {
+    const status = response?.status ?? 502;
+    const detail = response ? await response.text() : "";
+    if (status === 429) throw new Error("Gemini rate limit reached. Check your AI Studio quota and try again later.");
+    if (status === 503) throw new Error("Gemini is temporarily overloaded. We retried automatically, but it is still unavailable. Please try again in a few minutes.");
+    if (status === 500 || status === 502 || status === 504) throw new Error("Gemini is temporarily unavailable after automatic retries. Please try again shortly.");
+    if (status === 400 || status === 404) throw new Error("Gemini rejected the model or request (" + status + "). Check GEMINI_MODEL; current value: " + MODEL + ".");
+    if (status === 403) throw new Error("Gemini denied access to this API key or project. Check Google AI Studio project access and API restrictions.");
+    throw new Error("Gemini request failed (" + status + "): " + detail.slice(0, 250));
   }
 
   const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> };
