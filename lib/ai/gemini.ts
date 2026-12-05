@@ -30,7 +30,8 @@ function validateAudit(value: unknown): ProfileAudit {
     return ["high", "medium", "low"].includes(String(action.priority)) && typeof action.action === "string" && typeof action.reason === "string";
   });
   if (!validScore(audit.overall_score) || typeof audit.score_rationale !== "string" || !validDimensions || !isStringArray(audit.strengths) || !validActions || !isStringArray(audit.missing_information) || typeof audit.recruiter_summary !== "string") {
-    throw new Error("Gemini returned an audit in an unexpected format. Please retry.");
+    const receivedKeys = Object.keys(audit).join(", ") || "none";
+    throw new Error("Gemini response did not match the required audit schema. Received keys: " + receivedKeys + ". Please retry.");
   }
   return audit as unknown as ProfileAudit;
 }
@@ -59,7 +60,46 @@ export async function analyzeLinkedInProfile(profileText: string): Promise<Profi
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              overall_score: { type: "INTEGER" },
+              score_rationale: { type: "STRING" },
+              dimensions: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    name: { type: "STRING" },
+                    score: { type: "INTEGER" },
+                    evidence: { type: "ARRAY", items: { type: "STRING" } },
+                    improvements: { type: "ARRAY", items: { type: "STRING" } }
+                  },
+                  required: ["name", "score", "evidence", "improvements"]
+                }
+              },
+              strengths: { type: "ARRAY", items: { type: "STRING" } },
+              priority_actions: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    priority: { type: "STRING", enum: ["high", "medium", "low"] },
+                    action: { type: "STRING" },
+                    reason: { type: "STRING" }
+                  },
+                  required: ["priority", "action", "reason"]
+                }
+              },
+              missing_information: { type: "ARRAY", items: { type: "STRING" } },
+              recruiter_summary: { type: "STRING" }
+            },
+            required: ["overall_score", "score_rationale", "dimensions", "strengths", "priority_actions", "missing_information", "recruiter_summary"]
+          }
+        }
       }),
       signal: AbortSignal.timeout(90000)
     });
