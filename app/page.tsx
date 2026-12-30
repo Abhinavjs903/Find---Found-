@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
 import { ModuleCard } from "@/components/module-card";
 import { AccountMenu } from "@/components/account-menu";
@@ -15,14 +16,14 @@ export default async function HomePage() {
       {user && <AccountMenu email={user.email ?? ""} name={name} avatarUrl={avatarUrl} />}
       <div className="shell-grid min-h-screen">
         <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-6 sm:px-8 lg:px-12">
-          <a href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#101b33] text-sm font-bold text-white">FF</span>
             <span className="text-lg font-bold tracking-[-0.04em] text-[#101b33]">Find Found<span className="text-[#315efb]">.</span></span>
-          </a>
+          </Link>
           <div className="hidden items-center gap-2 rounded-full border border-[#e6e8ee] bg-white/80 px-4 py-2 text-xs font-medium text-[#667085] sm:flex">
             <span className="h-2 w-2 rounded-full bg-[#19a875]" /> Professional intelligence workspace
           </div>
-          {!user && <a href="/login" className="rounded-lg bg-[#315efb] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#244bd5]">Continue with Google</a>}
+          {!user && <Link href="/login" className="rounded-lg bg-[#315efb] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#244bd5]">Continue with Google</Link>}
         </header>
 
         <section className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:px-12 lg:pb-24">
