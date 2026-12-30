@@ -214,7 +214,7 @@ export default function HealthCheckerPage() {
                 {audit.action_plan.next_7_days.map((item, i) => (
                   <div key={i} className="rounded-xl bg-[#f7f8fa] p-4">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#315efb]">{item.priority} priority</span>
-                    <p className="mt-1 text-sm font-semibold text-[#101b33]">{item.action}</p>
+                    <p className="mt-1 text-sm font-semibold text-[#101b33]">{item.task}</p>
                     <p className="mt-1 text-sm text-[#667085]">{item.reason}</p>
                   </div>
                 ))}
