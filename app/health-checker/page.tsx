@@ -7,12 +7,30 @@ import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck, Load
 type InputMode = "url" | "pdf";
 type Audit = {
   overall_score: number;
+  confidence_level: "high" | "medium" | "low";
   score_rationale: string;
-  dimensions: Array<{ name: string; score: number; evidence: string[]; improvements: string[] }>;
+  health_distribution: { strong: number; adequate: number; weak: number; missing: number };
+  dimensions: Array<{ name: string; score: number; weight: number; earned_points: number; evidence: string[]; improvements: string[] }>;
   strengths: string[];
-  priority_actions: Array<{ priority: string; action: string; reason: string }>;
+  what_works: Array<{ title: string; detail: string }>;
+  what_holds_back: Array<{ title: string; detail: string }>;
+  recruiter_perspective: string;
+  founder_perspective: string;
+  recruiter_readiness: Array<{ area: string; status: "strong" | "adequate" | "weak" | "missing"; evidence: string }>;
+  top_corrections: Array<{ section: string; priority: "high" | "medium" | "low"; current_content: string; recommended_content: string; reason: string; evidence_note: string }>;
+  recommended_headline: string;
+  about_opening_rewrite: string;
+  red_flags: Array<{ severity: "high" | "medium" | "low"; issue: string; impact: string }>;
+  impact_effort: Array<{ action: string; impact: "high" | "medium" | "low"; effort: "high" | "medium" | "low" }>;
+  featured_order: string[];
+  action_plan: {
+    next_24_hours: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
+    next_7_days: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
+    next_30_days: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
+    next_90_days: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
+  };
+  final_verdict: string;
   missing_information: string[];
-  recruiter_summary: string;
 };
 
 export default function HealthCheckerPage() {
@@ -90,7 +108,7 @@ export default function HealthCheckerPage() {
           <p className="text-[10px] font-bold tracking-[0.2em] text-[#315efb]">MODULE 01 · PROFILE INTELLIGENCE</p>
           <h1 className="mt-3 text-4xl font-semibold tracking-[-0.05em] text-[#101b33]">LinkedIn Health Checker</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-[#667085]">
-            Get an independent, evidence-backed review of your LinkedIn profile. Start with a public profile URL or an exported PDF.
+            Get an independent, evidence-backed review of your LinkedIn profile. Currently supports LinkedIn PDF exports. URL analysis is not connected yet.
           </p>
         </div>
 
@@ -161,7 +179,7 @@ export default function HealthCheckerPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#667085]">Overall profile score</p>
               <div className="mt-2 flex items-end gap-2"><span className="text-5xl font-semibold tracking-tight text-[#101b33]">{audit.overall_score}</span><span className="pb-1 text-sm text-[#667085]">/ 100</span></div>
               <p className="mt-3 text-sm leading-6 text-[#475467]">{audit.score_rationale}</p>
-              <p className="mt-4 text-sm leading-6 text-[#475467]"><strong>Recruiter perspective:</strong> {audit.recruiter_summary}</p>
+              <p className="mt-4 text-sm leading-6 text-[#475467]"><strong>Recruiter perspective:</strong> {audit.recruiter_perspective}</p>
             </div>
 
             <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
@@ -191,9 +209,9 @@ export default function HealthCheckerPage() {
             </div>
 
             <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
-              <h2 className="font-semibold text-[#101b33]">Priority action plan</h2>
+              <h2 className="font-semibold text-[#101b33]">7-day action plan</h2>
               <div className="mt-4 space-y-3">
-                {audit.priority_actions.map((item, i) => (
+                {audit.action_plan.next_7_days.map((item, i) => (
                   <div key={i} className="rounded-xl bg-[#f7f8fa] p-4">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#315efb]">{item.priority} priority</span>
                     <p className="mt-1 text-sm font-semibold text-[#101b33]">{item.action}</p>
