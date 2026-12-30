@@ -1,40 +1,63 @@
 # Find Found — Product Requirements
 
 ## Product
-Find Found is one platform with two independent professional-intelligence modules.
 
-### Module 01: LinkedIn Health Checker
-- Inputs: public LinkedIn profile URL, LinkedIn PDF export, or manual profile data.
-- Output: evidence-backed health score, completeness and confidence indicators, section findings, prioritized corrections, executive PDF, detailed audit.
-- Evaluation dimensions: branding, headline, about, experience, projects, skills, achievements, featured/portfolio, activity/networking, recruiter readiness.
-- URL retrieval is best-effort and must use permitted public access. If retrieval fails, request a PDF or manual input.
+Find Found is a professional-intelligence workspace with two independent modules.
 
-### Module 02: AI People Discovery
-- Input: natural-language brief describing what/who/why, optional resume or organization brief.
-- Workflow: intent parsing, query generation, public-source search, candidate extraction, deduplication, evidence verification, compatibility scoring, shortlist.
-- Output: ranked candidate list and PDF report with public profile links, match explanations, evidence confidence and missing information.
-- Compatibility and evidence confidence are separate metrics.
+## Module 01: LinkedIn Health Checker
+
+### Implemented
+- Google OAuth authentication through Supabase.
+- Upload of a LinkedIn PDF export.
+- PDF signature validation, 10 MB upload limit, 20-page limit, and selectable-text extraction.
+- Explicit consent before sending extracted text to Google Gemini.
+- Structured AI audit response with score, evidence, section findings, corrections, and action plans.
+
+### Not implemented
+- Public LinkedIn URL ingestion.
+- OCR for scanned PDFs.
+- Persistent report history and private file storage.
+- Downloadable PDF reports and deletion controls.
+
+## Module 02: AI People Discovery
+
+### Implemented
+- Natural-language brief input and example prompts.
+- Location, work-mode, and target shortlist-size fields.
+- Optional local document selection and basic client-side validation.
+
+### Not implemented
+- Intent parsing and query generation.
+- Public-source discovery and candidate extraction.
+- Deduplication, evidence verification, or candidate compatibility scoring.
+- Persistent shortlists and PDF export.
+
+The module must not imply that a candidate search has run until these services are connected.
 
 ## Architecture
-- Next.js App Router + TypeScript.
+
+- Next.js App Router and TypeScript.
 - Tailwind CSS.
-- Supabase planned for authentication, PostgreSQL and private file storage.
-- Shared workspace, account, file and report infrastructure.
-- Independent Health Checker and People Discovery pipelines and scoring systems.
+- Supabase Auth for Google OAuth.
+- Google Gemini API for Health Checker analysis.
+- PDF.js for PDF text extraction.
+- Future shared persistence should use PostgreSQL with row-level security and private Storage.
 
-## Trust and safety requirements
-- Never request LinkedIn passwords, session cookies or authentication tokens.
+## Trust, safety, and privacy
+
+- Never request LinkedIn passwords, session cookies, or authentication tokens.
 - Do not bypass access controls or rely on unauthorized scraping.
-- Do not fabricate employment, skills, metrics, contact details or candidate attributes.
-- Label direct observations, inferences and unavailable information.
-- Keep uploaded profile files private and provide deletion controls.
-- Enforce user-level authorization on all private records and files.
+- Do not fabricate employment, skills, metrics, contact details, or candidate attributes.
+- Label direct observations, inference, and unavailable information separately.
+- Keep uploaded profile files private and provide deletion controls before enabling persistent uploads.
+- Enforce user-level authorization on every private record and file.
+- Add server-side rate limiting and abuse protection before public production use.
 
-## MVP sequence
-1. Shared app shell and module workspaces.
-2. Health Checker profile ingestion.
-3. Health Checker audit and deterministic weighted scoring.
-4. Health Checker dashboard and PDF reports.
-5. People Discovery intent parsing and search.
-6. Candidate verification and compatibility scoring.
-7. Discovery shortlist and PDF reports.
+## Release gates
+
+1. Fix and test the Health Checker response contract.
+2. Complete authenticated report persistence with user-level authorization.
+3. Add export and deletion workflows.
+4. Implement People Discovery using permitted, documented public data sources.
+5. Add automated tests, rate limiting, monitoring, and deployment checks.
+6. Complete a privacy and security review before production launch.
