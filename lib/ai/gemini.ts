@@ -38,10 +38,42 @@ function validateAudit(value: unknown): ProfileAudit {
   const missing = keys.filter((key) => !(key in value));
   if (missing.length) throw new Error("Gemini audit is missing required fields: " + missing.join(", "));
   if (!isScore(value.overall_score) || !["high", "medium", "low"].includes(String(value.confidence_level)) || typeof value.score_rationale !== "string") throw new Error("Gemini returned invalid overall score or confidence.");
-  if (!isRecord(value.health_distribution) || !["strong", "adequate", "weak", "missing"].every((k) => isScore(value.health_distribution[k]))) throw new Error("Gemini returned invalid health distribution.");
+  const healthDistribution = value.health_distribution;
+  if (
+    !isRecord(healthDistribution) ||
+    !["strong", "adequate", "weak", "missing"].every((k) =>
+      isScore(healthDistribution[k])
+    )
+  ) {
+    throw new Error("Gemini returned invalid health distribution.");
+  }
   if (!Array.isArray(value.dimensions) || !value.dimensions.every((x) => isRecord(x) && typeof x.name === "string" && isScore(x.score) && isScore(x.weight) && isScore(x.earned_points) && isStringArray(x.evidence) && isStringArray(x.improvements))) throw new Error("Gemini returned invalid dimension scores.");
   if (!isStringArray(value.strengths) || !isStringArray(value.featured_order) || !isStringArray(value.missing_information)) throw new Error("Gemini returned invalid list fields.");
-  if (!isRecord(value.action_plan) || !["next_24_hours", "next_7_days", "next_30_days", "next_90_days"].every((k) => Array.isArray(value.action_plan[k]) && (value.action_plan[k] as unknown[]).every((x) => isRecord(x) && typeof x.task === "string" && typeof x.reason === "string" && ["high", "medium", "low"].includes(String(x.priority))))) throw new Error("Gemini returned an invalid action plan.");
+  const actionPlan = value.action_plan;
+  if (!isRecord(actionPlan)) {
+    throw new Error("Gemini returned an invalid action plan.");
+  }
+  const actionPlanKeys = [
+    "next_24_hours",
+    "next_7_days",
+    "next_30_days",
+    "next_90_days",
+  ];
+  if (
+    !actionPlanKeys.every(
+      (k) =>
+        Array.isArray(actionPlan[k]) &&
+        (actionPlan[k] as unknown[]).every(
+          (x) =>
+            isRecord(x) &&
+            typeof x.task === "string" &&
+            typeof x.reason === "string" &&
+            ["high", "medium", "low"].includes(String(x.priority))
+        )
+    )
+  ) {
+    throw new Error("Gemini returned an invalid action plan.");
+  }
   for (const key of ["what_works", "what_holds_back"] as const) { if (!Array.isArray(value[key]) || !value[key].every((x) => isRecord(x) && typeof x.title === "string" && typeof x.detail === "string")) throw new Error("Gemini returned invalid " + key + "."); }
   if (!Array.isArray(value.top_corrections) || !value.top_corrections.every((x) => isRecord(x) && typeof x.section === "string" && ["high", "medium", "low"].includes(String(x.priority)) && typeof x.current_content === "string" && typeof x.recommended_content === "string" && typeof x.reason === "string" && typeof x.evidence_note === "string")) throw new Error("Gemini returned invalid corrections.");
   if (!Array.isArray(value.red_flags) || !Array.isArray(value.impact_effort) || !Array.isArray(value.recruiter_readiness)) throw new Error("Gemini returned invalid dashboard data.");
