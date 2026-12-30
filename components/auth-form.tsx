@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -37,10 +38,10 @@ export function AuthForm() {
 
   return (
     <div className="w-full max-w-md">
-      <a href="/" className="mb-10 inline-flex items-center gap-3">
+      <Link href="/" className="mb-10 inline-flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#101b33] text-sm font-bold text-white">FF</span>
         <span className="text-lg font-bold tracking-[-0.04em] text-[#101b33]">Find Found<span className="text-[#315efb]">.</span></span>
-      </a>
+      </Link>
 
       <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6 shadow-sm sm:p-8">
         <div className="mb-8">
