@@ -29,7 +29,7 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:px-12 lg:pb-24">
           <div className="mx-auto max-w-3xl text-center">
             <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#dfe6ff] bg-white/90 px-4 py-2 text-xs font-semibold text-[#315efb] shadow-sm">
-              <Sparkles size={14} /> A smarter way to build professional connections
+              <Sparkles size={14} /> PROFILE INTELLIGENCE · PEOPLE DISCOVERY
             </div>
             <h1 className="mt-7 text-5xl font-semibold leading-[1.05] tracking-[-0.065em] text-[#101b33] sm:text-7xl">
               Find the right profile.<span className="block text-[#315efb]">Find the right people.</span>
@@ -44,9 +44,9 @@ export default async function HomePage() {
             <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <p className="text-[10px] font-bold tracking-[0.22em] text-[#315efb]">THE WORKSPACE</p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-[#101b33] sm:text-3xl">Two engines. One platform.</h2>
+                <h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-[#101b33] sm:text-3xl">Two workflows. One workspace.</h2>
               </div>
-              <p className="max-w-md text-sm leading-6 text-[#667085]">Choose a workflow based on what you want to achieve. Each module has its own analysis and reporting engine.</p>
+              <p className="max-w-md text-sm leading-6 text-[#667085]">Start with a profile audit or prepare a structured people-search brief. Each workspace clearly shows what is available today and what is still being built.</p>
             </div>
             <div className="grid gap-5 lg:grid-cols-2">{modules.map((module) => <ModuleCard key={module.number} {...module} />)}</div>
           </div>
