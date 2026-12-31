@@ -14,6 +14,7 @@ type Audit = {
   strengths: string[];
   what_works: Array<{ title: string; detail: string }>;
   what_holds_back: Array<{ title: string; detail: string }>;
+  
   recruiter_perspective: string;
   founder_perspective: string;
   recruiter_readiness: Array<{ area: string; status: "strong" | "adequate" | "weak" | "missing"; evidence: string }>;

@@ -123,16 +123,47 @@ export async function analyzeLinkedInProfile(profileText: string): Promise<Profi
   let response: Response | undefined;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      response = await fetch(API_BASE + "/" + MODEL + ":generateContent", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema } }),
-        signal: AbortSignal.timeout(30000)
-      });
-    } catch {
-      if (attempt === 3) throw new Error("Could not reach Gemini after 3 attempts. Check your connection and try again.");
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
-      continue;
-    }
+  console.log("Gemini request diagnostics:", {
+    model: MODEL,
+    promptCharacters: prompt.length,
+    schemaProperties: Object.keys(responseSchema.properties).length,
+  });
+
+  response = await fetch(API_BASE + "/" + MODEL + ":generateContent", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+        responseSchema,
+      },
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+} catch (error) {
+  console.error(`Gemini request failed (attempt ${attempt}/3):`, error);
+
+  if (attempt === 3) {
+    throw new Error(
+      `Gemini connection failed: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+  }
+
+  await new Promise((resolve) =>
+    setTimeout(resolve, attempt * 1000)
+  );
+
+  continue;
+};
+
+
     if (response.ok) break;
     if ([500, 502, 503, 504, 408].includes(response.status) && attempt < 3) { await response.text(); await new Promise((resolve) => setTimeout(resolve, attempt * 1500)); continue; }
     break;

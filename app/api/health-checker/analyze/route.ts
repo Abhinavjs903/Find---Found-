@@ -78,9 +78,31 @@ export async function POST(request: Request) {
       }, { status: 422 });
     }
 
-    const audit = await analyzeLinkedInProfile(profileText.slice(0, MAX_TEXT_LENGTH));
+    const audit = await analyzeLinkedInProfile(
+      profileText.slice(0, MAX_TEXT_LENGTH)
+    );
+
+    // Save the complete audit and create its report entry.
+    const { data: auditId, error: saveError } = await supabase.rpc(
+      "create_linkedin_audit_report",
+      {
+        p_audit_result: audit,
+        p_overall_score: audit.overall_score,
+      }
+    );
+
+    if (saveError || !auditId) {
+      console.error("Failed to save LinkedIn audit:", saveError);
+
+      return NextResponse.json(
+        { error: "The audit was generated but could not be saved. Please try again." },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json({
       audit,
+      auditId,
       meta: {
         pages: pageCount,
         extractedCharacters: Math.min(profileText.length, MAX_TEXT_LENGTH),
