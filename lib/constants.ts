@@ -2,7 +2,7 @@ export const product = {
   name: "Find Found",
   tagline: "Find the right profile. Find the right people.",
   description:
-    "A professional intelligence workspace for profile health checks and AI-powered people discovery.",
+    "A professional intelligence workspace for evidence-led LinkedIn profile reviews and structured people-search briefs.",
 } as const;
 
 export const modules = [
@@ -11,15 +11,15 @@ export const modules = [
     eyebrow: "PROFILE INTELLIGENCE",
     title: "LinkedIn Health Checker",
     description:
-      "Understand how your professional profile is perceived. Get an evidence-backed health score, candid feedback, and a prioritized improvement plan.",
+      "Upload a text-based LinkedIn PDF and get an AI-assisted profile review with evidence, section-level feedback, and a prioritized action plan.",
     href: "/health-checker",
-    status: "Building first",
+    status: "PDF audit available",
     accent: "blue",
     features: [
-      "LinkedIn URL or PDF input",
-      "10-dimension profile audit",
-      "Recruiter and founder perspectives",
-      "Executive PDF report",
+      "LinkedIn PDF upload (up to 10 MB)",
+      "Evidence-backed profile score",
+      "Recruiter perspective and section review",
+      "Prioritized improvement plan",
     ],
   },
   {
@@ -27,15 +27,15 @@ export const modules = [
     eyebrow: "PEOPLE INTELLIGENCE",
     title: "AI People Discovery",
     description:
-      "Describe who you need and why. Discover relevant professionals, compare their fit against your brief, and export a sourced shortlist.",
+      "Turn a hiring, networking, or partnership goal into a structured search brief with location and work-preference filters.",
     href: "/people-discovery",
-    status: "Coming next",
+    status: "Brief builder available",
     accent: "green",
     features: [
       "Natural-language search brief",
-      "Public-source candidate discovery",
-      "Compatibility and evidence scores",
-      "Ranked shortlist PDF",
+      "Location and work-mode filters",
+      "Optional supporting document selection",
+      "Candidate discovery integration not yet connected",
     ],
   },
 ] as const;

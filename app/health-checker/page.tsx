@@ -35,7 +35,7 @@ type Audit = {
 };
 
 export default function HealthCheckerPage() {
-  const [mode, setMode] = useState<InputMode>("url");
+  const [mode, setMode] = useState<InputMode>("pdf");
   const [profileUrl, setProfileUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
@@ -116,12 +116,12 @@ export default function HealthCheckerPage() {
         <section className="mt-9 rounded-2xl border border-[#e6e8ee] bg-white p-5 sm:p-7">
           <div>
             <p className="text-sm font-semibold text-[#101b33]">Choose your profile source</p>
-            <p className="mt-1 text-xs text-[#667085]">Use a public URL or a LinkedIn profile PDF export.</p>
+            <p className="mt-1 text-xs text-[#667085]">Upload a LinkedIn profile PDF export. URL-based analysis is not available yet.</p>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-[#f4f6fa] p-1">
-            <button type="button" onClick={() => { setMode("url"); setError(""); setNotice(""); setAudit(null); }} className={mode === "url" ? "flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-sm font-semibold text-[#315efb] shadow-sm" : "flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-[#667085]"}>
-              <Link2 size={16} /> LinkedIn URL
+            <button type="button" disabled aria-label="LinkedIn URL analysis coming soon" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium text-[#98a2b3] opacity-70">
+              <Link2 size={16} /> LinkedIn URL · Soon
             </button>
             <button type="button" onClick={() => { setMode("pdf"); setError(""); setNotice(""); setAudit(null); }} className={mode === "pdf" ? "flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-sm font-semibold text-[#16845c] shadow-sm" : "flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-[#667085]"}>
               <FileUp size={16} /> Profile PDF
