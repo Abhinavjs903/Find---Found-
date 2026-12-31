@@ -135,7 +135,22 @@ export default function HealthCheckerPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The audit could not be completed.");
       setAudit(result.audit as Audit);
-      setNotice("Audit completed. Review the evidence and recommended actions below.");
+      setNotice("Audit completed and saved. Review the evidence and recommended actions below.");
+
+      try {
+        const historyResponse = await fetch("/api/health-checker/reports", {
+          cache: "no-store",
+        });
+        if (historyResponse.ok) {
+          const historyResult = await historyResponse.json();
+          setSavedReports(
+            Array.isArray(historyResult.reports) ? historyResult.reports : []
+          );
+          setHistoryError("");
+        }
+      } catch {
+        setHistoryError("The audit was saved, but report history could not be refreshed.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong while running the audit.");
     } finally {
