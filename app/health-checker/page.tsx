@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck, LoaderCircle } from "lucide-react";
 
 type InputMode = "url" | "pdf";
@@ -34,6 +34,15 @@ type Audit = {
   missing_information: string[];
 };
 
+type SavedReport = {
+  id: string;
+  title: string;
+  createdAt: string;
+  auditId: string;
+  overallScore: number;
+  audit: Audit;
+};
+
 export default function HealthCheckerPage() {
   const [mode, setMode] = useState<InputMode>("pdf");
   const [profileUrl, setProfileUrl] = useState("");
@@ -41,9 +50,45 @@ export default function HealthCheckerPage() {
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [audit, setAudit] = useState<Audit | null>(null);
+  const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
+  const [historyError, setHistoryError] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadSavedReports() {
+      try {
+        const response = await fetch("/api/health-checker/reports", {
+          cache: "no-store",
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Saved reports could not be loaded.");
+        }
+
+        if (active) {
+          setSavedReports(Array.isArray(result.reports) ? result.reports : []);
+          setHistoryError("");
+        }
+      } catch (err) {
+        if (active) {
+          setHistoryError(
+            err instanceof Error ? err.message : "Saved reports could not be loaded."
+          );
+        }
+      }
+    }
+
+    void loadSavedReports();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function chooseFile(selected?: File) {
     setError("");
@@ -172,6 +217,50 @@ export default function HealthCheckerPage() {
               {loading ? "Running audit..." : "Run profile audit"} {loading ? <LoaderCircle size={16} className="animate-spin" /> : <ScanSearch size={16} />}
             </button>
           </div>
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-[#e6e8ee] bg-white p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-[#101b33]">Saved audit reports</h2>
+              <p className="mt-1 text-xs text-[#667085]">Your latest 25 saved profile audits.</p>
+            </div>
+            <span className="rounded-full bg-[#f2f4f7] px-3 py-1 text-xs font-semibold text-[#475467]">
+              {savedReports.length}
+            </span>
+          </div>
+          {historyError && (
+            <p role="alert" className="mt-4 text-sm text-[#b42318]">{historyError}</p>
+          )}
+          {!historyError && savedReports.length === 0 ? (
+            <p className="mt-4 text-sm text-[#667085]">No saved audits yet. Your completed audits will appear here.</p>
+          ) : (
+            <div className="mt-4 divide-y divide-[#eef0f4]">
+              {savedReports.map((report) => (
+                <button
+                  key={report.id}
+                  type="button"
+                  onClick={() => {
+                    setAudit(report.audit);
+                    setError("");
+                    setNotice("Saved report opened from your history.");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="flex w-full items-center justify-between gap-4 py-3 text-left hover:bg-[#fafbfc]"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-[#101b33]">{report.title}</span>
+                    <span className="mt-1 block text-xs text-[#667085]">
+                      {new Date(report.createdAt).toLocaleString()}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold text-[#315efb]">
+                    {report.overallScore}/100
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         {audit && (
