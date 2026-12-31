@@ -76,7 +76,34 @@ function validateAudit(value: unknown): ProfileAudit {
   }
   for (const key of ["what_works", "what_holds_back"] as const) { if (!Array.isArray(value[key]) || !value[key].every((x) => isRecord(x) && typeof x.title === "string" && typeof x.detail === "string")) throw new Error("Gemini returned invalid " + key + "."); }
   if (!Array.isArray(value.top_corrections) || !value.top_corrections.every((x) => isRecord(x) && typeof x.section === "string" && ["high", "medium", "low"].includes(String(x.priority)) && typeof x.current_content === "string" && typeof x.recommended_content === "string" && typeof x.reason === "string" && typeof x.evidence_note === "string")) throw new Error("Gemini returned invalid corrections.");
-  if (!Array.isArray(value.red_flags) || !Array.isArray(value.impact_effort) || !Array.isArray(value.recruiter_readiness)) throw new Error("Gemini returned invalid dashboard data.");
+  if (
+    !Array.isArray(value.red_flags) ||
+    !value.red_flags.every(
+      (x) =>
+        isRecord(x) &&
+        ["high", "medium", "low"].includes(String(x.severity)) &&
+        typeof x.issue === "string" &&
+        typeof x.impact === "string"
+    ) ||
+    !Array.isArray(value.impact_effort) ||
+    !value.impact_effort.every(
+      (x) =>
+        isRecord(x) &&
+        typeof x.action === "string" &&
+        ["high", "medium", "low"].includes(String(x.impact)) &&
+        ["high", "medium", "low"].includes(String(x.effort))
+    ) ||
+    !Array.isArray(value.recruiter_readiness) ||
+    !value.recruiter_readiness.every(
+      (x) =>
+        isRecord(x) &&
+        typeof x.area === "string" &&
+        ["strong", "adequate", "weak", "missing"].includes(String(x.status)) &&
+        typeof x.evidence === "string"
+    )
+  ) {
+    throw new Error("Gemini returned invalid dashboard data.");
+  }
   const strings = ["recruiter_perspective", "founder_perspective", "recommended_headline", "about_opening_rewrite", "final_verdict"];
   if (!strings.every((k) => typeof value[k] === "string")) throw new Error("Gemini returned invalid narrative fields.");
   return value as unknown as ProfileAudit;
