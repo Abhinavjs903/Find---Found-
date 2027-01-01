@@ -57,3 +57,61 @@ export async function GET() {
 
   return NextResponse.json({ reports });
 }
+
+
+export async function DELETE(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return NextResponse.json(
+      { error: "Please sign in to delete saved reports." },
+      { status: 401 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid delete request." }, { status: 400 });
+  }
+
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("reportId" in body) ||
+    typeof body.reportId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.reportId)
+  ) {
+    return NextResponse.json({ error: "A valid report ID is required." }, { status: 400 });
+  }
+
+  const { data, error } = await supabase
+    .from("reports")
+    .delete()
+    .eq("id", body.reportId)
+    .eq("report_type", "linkedin_audit")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Failed to delete LinkedIn audit report:", error);
+    return NextResponse.json(
+      { error: "Saved report could not be deleted. Please try again." },
+      { status: 500 }
+    );
+  }
+
+  if (!data) {
+    return NextResponse.json(
+      { error: "Report not found or you do not have permission to delete it." },
+      { status: 404 }
+    );
+  }
+
+  return NextResponse.json({ success: true, reportId: data.id });
+}
