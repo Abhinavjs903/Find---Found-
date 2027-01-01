@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck, LoaderCircle } from "lucide-react";
+import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck, LoaderCircle, Download, Trash2 } from "lucide-react";
 
 type InputMode = "url" | "pdf";
 type Audit = {
@@ -52,6 +52,7 @@ export default function HealthCheckerPage() {
   const [audit, setAudit] = useState<Audit | null>(null);
   const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const [deletingReportId, setDeletingReportId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -252,34 +253,66 @@ export default function HealthCheckerPage() {
           ) : (
             <div className="mt-4 divide-y divide-[#eef0f4]">
               {savedReports.map((report) => (
-                <button
-                  key={report.id}
-                  type="button"
-                  onClick={() => {
-                    setAudit(report.audit);
-                    setError("");
-                    setNotice("Saved report opened from your history.");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="flex w-full items-center justify-between gap-4 py-3 text-left hover:bg-[#fafbfc]"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-[#101b33]">{report.title}</span>
-                    <span className="mt-1 block text-xs text-[#667085]">
-                      {new Date(report.createdAt).toLocaleString()}
+                <div key={report.id} className="flex items-center gap-3 py-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAudit(report.audit);
+                      setError("");
+                      setNotice("Saved report opened from your history.");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left hover:bg-[#fafbfc]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-[#101b33]">{report.title}</span>
+                      <span className="mt-1 block text-xs text-[#667085]">{new Date(report.createdAt).toLocaleString()}</span>
                     </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold text-[#315efb]">
-                    {report.overallScore}/100
-                  </span>
-                </button>
+                    <span className="shrink-0 text-sm font-semibold text-[#315efb]">{report.overallScore}/100</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingReportId === report.id}
+                    aria-label={`Delete ${report.title}`}
+                    title="Delete saved report"
+                    onClick={async () => {
+                      if (!window.confirm("Delete this saved report? This cannot be undone.")) return;
+                      setDeletingReportId(report.id);
+                      setHistoryError("");
+                      try {
+                        const deleteResponse = await fetch("/api/health-checker/reports", {
+                          method: "DELETE",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ reportId: report.id }),
+                        });
+                        const deleteResult = await deleteResponse.json();
+                        if (!deleteResponse.ok) throw new Error(deleteResult.error || "Report could not be deleted.");
+                        setSavedReports((current) => current.filter((item) => item.id !== report.id));
+                        if (audit === report.audit) setAudit(null);
+                        setNotice("Saved report deleted.");
+                      } catch (err) {
+                        setHistoryError(err instanceof Error ? err.message : "Report could not be deleted.");
+                      } finally {
+                        setDeletingReportId(null);
+                      }
+                    }}
+                    className="rounded-lg p-2 text-[#667085] hover:bg-[#fff2f0] hover:text-[#b42318] disabled:opacity-50"
+                  >
+                    {deletingReportId === report.id ? <LoaderCircle size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                  </button>
+                </div>
               ))}
             </div>
           )}
         </section>
 
         {audit && (
-          <section className="mt-6 space-y-5">
+          <section id="audit-report" className="mt-6 space-y-5">
+            <div className="no-print flex justify-end">
+              <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-[#315efb] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#244bd5]">
+                <Download size={16} /> Export report as PDF
+              </button>
+            </div>
             <div className="rounded-2xl border border-[#e6e8ee] bg-white p-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#667085]">Overall profile score</p>
               <div className="mt-2 flex items-end gap-2"><span className="text-5xl font-semibold tracking-tight text-[#101b33]">{audit.overall_score}</span><span className="pb-1 text-sm text-[#667085]">/ 100</span></div>
@@ -340,6 +373,7 @@ export default function HealthCheckerPage() {
           </div>
         </section>
       </div>
+      <style jsx global>{`\n        @media print {\n          @page { size: A4; margin: 14mm; }\n          body * { visibility: hidden !important; }\n          #audit-report, #audit-report * { visibility: visible !important; }\n          #audit-report { position: absolute; inset: 0; width: 100%; margin: 0 !important; }\n          #audit-report .no-print { display: none !important; }\n          #audit-report > div { break-inside: avoid; box-shadow: none !important; }\n        }\n      `}</style>
     </main>
   );
 }
