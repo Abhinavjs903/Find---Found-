@@ -274,9 +274,9 @@ export default function HealthCheckerPage() {
                     type="button"
                     disabled={deletingReportId === report.id}
                     aria-label={`Delete ${report.title}`}
-                    title="Delete saved report"
+                    title="Remove from history"
                     onClick={async () => {
-                      if (!window.confirm("Delete this saved report? This cannot be undone.")) return;
+                      if (!window.confirm("Remove this report from your history? The underlying audit record will remain stored.")) return;
                       setDeletingReportId(report.id);
                       setHistoryError("");
                       try {
@@ -289,7 +289,7 @@ export default function HealthCheckerPage() {
                         if (!deleteResponse.ok) throw new Error(deleteResult.error || "Report could not be deleted.");
                         setSavedReports((current) => current.filter((item) => item.id !== report.id));
                         if (audit === report.audit) setAudit(null);
-                        setNotice("Saved report deleted.");
+                        setNotice("Report removed from history. The audit record remains stored.");
                       } catch (err) {
                         setHistoryError(err instanceof Error ? err.message : "Report could not be deleted.");
                       } finally {
