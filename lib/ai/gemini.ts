@@ -1,5 +1,9 @@
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const FALLBACK_MODEL =
+  process.env.GEMINI_FALLBACK_MODEL ||
+  (MODEL === "gemini-3.5-flash-lite" ? "gemini-3.6-flash" : "gemini-3.5-flash-lite");
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 type Priority = "high" | "medium" | "low";
 type Finding = { title: string; detail: string };
@@ -148,63 +152,90 @@ export async function analyzeLinkedInProfile(profileText: string): Promise<Profi
     "", "PROFILE TEXT:", profileText.slice(0, 40000)
   ].join("\n");
   let response: Response | undefined;
+  let lastError = "Gemini did not return a response.";
+  const models = [...new Set([MODEL, FALLBACK_MODEL])];
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      console.log("Gemini request diagnostics:", {
-        model: MODEL,
-        promptCharacters: prompt.length,
-        schemaProperties: Object.keys(responseSchema.properties).length,
-      });
+  // Three calls at most: retry the primary once, then try one fallback model.
+  for (let modelIndex = 0; modelIndex < models.length && !response?.ok; modelIndex += 1) {
+    const model = models[modelIndex];
+    const attemptsForModel = modelIndex === 0 ? 2 : 1;
 
-      response = await fetch(`${API_BASE}/${MODEL}:generateContent`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-            responseSchema,
+    for (let attempt = 1; attempt <= attemptsForModel; attempt += 1) {
+      try {
+        console.log("Gemini request diagnostics:", {
+          model,
+          attempt,
+          promptCharacters: prompt.length,
+          schemaProperties: Object.keys(responseSchema.properties).length,
+        });
+
+        const candidate = await fetch(`${API_BASE}/${model}:generateContent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
           },
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
-    } catch (error) {
-      console.error(`Gemini request failed (attempt ${attempt}/3):`, error);
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json",
+              responseSchema,
+            },
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
 
-      if (attempt === 3) {
-        throw new Error(
-          `Gemini connection failed: ${error instanceof Error ? error.message : String(error)}`
-        );
+        if (candidate.ok) {
+          response = candidate;
+          break;
+        }
+
+        const detail = await candidate.text();
+        lastError = `Gemini ${model} returned HTTP ${candidate.status}: ${detail.slice(0, 500)}`;
+        console.error(lastError);
+
+        if (!RETRYABLE_STATUSES.has(candidate.status)) {
+          break;
+        }
+
+        // Retry the primary once with backoff; after that, move to the fallback.
+        if (modelIndex === 0 && attempt < attemptsForModel) {
+          const retryAfter = Number(candidate.headers.get("retry-after"));
+          const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1000, 10000)
+            : 2000;
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          continue;
+        }
+        break;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        console.error(`Gemini request failed for ${model} (attempt ${attempt}/${attemptsForModel}):`, lastError);
+
+        if (modelIndex === 0 && attempt < attemptsForModel) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          continue;
+        }
+        break;
       }
-
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
-      continue;
     }
-
-    if (response.ok) break;
-
-    if ([408, 500, 502, 503, 504].includes(response.status) && attempt < 3) {
-      await response.text();
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
-      continue;
-    }
-
-    break;
   }
+
   if (!response?.ok) {
-    const status = response?.status ?? 502;
-    const detail = response ? await response.text() : "";
-    if (status === 429) throw new Error("Gemini rate limit reached. Check your AI Studio quota and try again later.");
-    if (status === 503) throw new Error("Gemini is temporarily overloaded. Please try again in a few minutes.");
-    if ([500, 502, 504].includes(status)) throw new Error("Gemini is temporarily unavailable after automatic retries. Please try again shortly.");
-    if ([400, 404].includes(status)) throw new Error("Gemini rejected the model or request (" + status + "). Check GEMINI_MODEL; current value: " + MODEL + ".");
-    if (status === 403) throw new Error("Gemini denied access to this API key or project. Check Google AI Studio project access and API restrictions.");
-    throw new Error("Gemini request failed (" + status + "): " + detail.slice(0, 250));
+    if (/HTTP 503/.test(lastError)) {
+      throw new Error("Gemini is temporarily overloaded on the available models. Please wait a minute and try again.");
+    }
+    if (/HTTP 429/.test(lastError)) {
+      throw new Error("Gemini rate limit reached. Check your AI Studio quota and try again later.");
+    }
+    if (/HTTP 403/.test(lastError)) {
+      throw new Error("Gemini denied access to this API key or project. Check Google AI Studio project access and API restrictions.");
+    }
+    if (/HTTP 400|HTTP 404/.test(lastError)) {
+      throw new Error("Gemini rejected the model or request. Check GEMINI_MODEL and GEMINI_FALLBACK_MODEL.");
+    }
+    throw new Error(`Gemini request failed after retry and fallback: ${lastError}`);
   }
   const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> };
   const candidate = payload.candidates?.[0];
