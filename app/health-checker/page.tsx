@@ -3,36 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, FileUp, Link2, ScanSearch, UploadCloud, X, ShieldCheck, LoaderCircle, Download, Trash2 } from "lucide-react";
-
+import type { AuditReportData } from "@/types/audit";
 type InputMode = "url" | "pdf";
-type Audit = {
-  overall_score: number;
-  confidence_level: "high" | "medium" | "low";
-  score_rationale: string;
-  health_distribution: { strong: number; adequate: number; weak: number; missing: number };
-  dimensions: Array<{ name: string; score: number; weight: number; earned_points: number; evidence: string[]; improvements: string[] }>;
-  strengths: string[];
-  what_works: Array<{ title: string; detail: string }>;
-  what_holds_back: Array<{ title: string; detail: string }>;
-  
-  recruiter_perspective: string;
-  founder_perspective: string;
-  recruiter_readiness: Array<{ area: string; status: "strong" | "adequate" | "weak" | "missing"; evidence: string }>;
-  top_corrections: Array<{ section: string; priority: "high" | "medium" | "low"; current_content: string; recommended_content: string; reason: string; evidence_note: string }>;
-  recommended_headline: string;
-  about_opening_rewrite: string;
-  red_flags: Array<{ severity: "high" | "medium" | "low"; issue: string; impact: string }>;
-  impact_effort: Array<{ action: string; impact: "high" | "medium" | "low"; effort: "high" | "medium" | "low" }>;
-  featured_order: string[];
-  action_plan: {
-    next_24_hours: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
-    next_7_days: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
-    next_30_days: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
-    next_90_days: Array<{ task: string; reason: string; priority: "high" | "medium" | "low" }>;
-  };
-  final_verdict: string;
-  missing_information: string[];
-};
+type Audit = AuditReportData;
 
 type SavedReport = {
   id: string;
